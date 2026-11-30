@@ -188,7 +188,7 @@ flowchart TD
 **Відповідь:**
 
 Уточнення додано в spec.md, початковий код — у diagram1.md. Нижче — повний варіант із точкою join та переходами до неї з усіх кінцевих вузлів обох гілок. Файли не змінював.
-
+```mermaid
 flowchart TD
 
     start([Початок]) --> userCreate["Користувач створює замовлення"]
@@ -263,5 +263,112 @@ flowchart TD
     conflictDone --> join
     unchangedDone --> join
     noRetry --> join 
-  
+  ```
 Завершення не гарантоване для гілки оплати: якщо платіжний шлюз так і не надішле відповідь, цикл noResponse → waitResponse → result не має виходу, тож оплата не дійде до join. Таймер завершується, але специфікація не визначає завершення очікування відповіді після його спрацювання. Не додавав такого правила, оскільки це була б нова вимога.
+
+## Діалог 3 - виправлення очікування відповіді платіжного шлюзу
+
+**Запит:**
+
+У діаграмі є друга розбіжність, якщо платіжний шлюз не надсилає відповідь, гілка оплати може нескінченно очікувати і не дійти до join
+Я додав уточнення 2 у spec.md щодо очікування відповіді від платіжного шлюзу
+Виправ діаграму відповідно до цього уточнення та перевір чи завершуються обидві паралельні гілки навіть якщо відповідь від шлюзу не надійшла. Також перевір чи є після join кінцева точка процесу
+Не змінюй іншу логіку діаграми та не додавай нових вимог, якщо знайдеш інші розбіжності повідом мені про них
+Надай повний виправлений код, файли самостійно не змінюй
+
+**Відповідь:**
+
+Виправлений код
+
+```mermaid
+flowchart TD
+    start([Початок]) --> userCreate["Користувач створює замовлення"]
+    userCreate --> createPending["Система замовлень: зберегти замовлення зі статусом Pending"]
+    createPending --> parallel["ПАРАЛЕЛЬНО: запустити таймер і процес оплати"]
+
+    subgraph Timer["Таймер оплати"]
+        timerStart["Запустити таймер на 10 хвилин від створення замовлення"]
+        wait10["Очікувати завершення 10 хвилин"]
+        checkTimeout{"Замовлення Pending і підтвердження оплати не отримано?"}
+        cancel["Скасувати замовлення лише якщо воно Pending і неоплачене"]
+        cancelSuccess{"Перехід у Cancelled успішний?"}
+        releaseSeats["Сервіс бронювання місць: звільнити місця"]
+        noRelease["Не звільняти місця"]
+        timerDone([Гілка таймера завершена])
+
+        timerStart --> wait10 --> checkTimeout
+        checkTimeout -- "Так" --> cancel --> cancelSuccess
+        cancelSuccess -- "Так" --> releaseSeats --> timerDone
+        cancelSuccess -- "Ні" --> noRelease --> timerDone
+        checkTimeout -- "Ні" --> timerDone
+    end
+
+    subgraph Payment["Оплата"]
+        confirm["Користувач підтверджує оплату"]
+        calculate["Система замовлень: розрахувати суму"]
+        vip{"Користувач має VIP-статус?"}
+        discount["Застосувати знижку 10%"]
+        regularAmount["Використати суму без VIP-знижки"]
+        sendRequest["Надіслати запит на оплату платіжному шлюзу"]
+        waitResponse["Очікувати відповідь платіжного шлюзу"]
+        deadlineReached{"Чи минув дедлайн у 10 хвилин від створення замовлення?"}
+        response{"Відповідь платіжного шлюзу"}
+        noResponseDone([Очікування відповіді припинено])
+
+        transition["Перевести Pending у Paid лише за успішного підтвердження до дедлайну"]
+        paid{"Перехід у Paid виконано?"}
+        createTickets["Сервіс квитків: створити квитки з QR-кодами"]
+        emailTickets["Email-сервіс: надіслати квитки користувачу"]
+        paymentDone([Оплату та підтвердження завершено])
+
+        cancelled{"Замовлення має статус Cancelled?"}
+        conflict["Зафіксувати конфлікт; статус не змінювати"]
+        support["Створити звернення до служби підтримки"]
+        conflictDone([Обробку пізнього підтвердження завершено])
+        unchanged["Не змінювати статус і не створювати квитки"]
+        unchangedDone([Обробку відповіді завершено])
+
+        pending{"Замовлення Pending і дедлайн ще не настав?"}
+        showError["Повідомити користувача про помилку та запропонувати повторити оплату"]
+        retry{"Користувач повторює оплату до дедлайну?"}
+        noRetry([Гілка оплати завершена])
+
+        confirm --> calculate --> vip
+        vip -- "Так" --> discount --> sendRequest
+        vip -- "Ні" --> regularAmount --> sendRequest
+        sendRequest --> waitResponse --> deadlineReached
+        deadlineReached -- "Так" --> noResponseDone
+        deadlineReached -- "Ні" --> response
+
+        response -- "Успішна оплата" --> transition --> paid
+        paid -- "Так" --> createTickets --> emailTickets --> paymentDone
+        paid -- "Ні" --> cancelled
+        cancelled -- "Так" --> conflict --> support --> conflictDone
+        cancelled -- "Ні" --> unchanged --> unchangedDone
+
+        response -- "Платіж відхилено" --> pending
+        pending -- "Так" --> showError --> retry
+        retry -- "Так" --> confirm
+        retry -- "Ні" --> noRetry
+        pending -- "Ні" --> unchanged
+    end
+
+    parallel --> timerStart
+    parallel --> confirm
+
+    timerDone --> join["JOIN: дочекатися завершення обох гілок"]
+    paymentDone --> join
+    conflictDone --> join
+    unchangedDone --> join
+    noRetry --> join
+    noResponseDone --> join
+    join --> processEnd([Кінець процесу])
+```
+
+Перевірка:
+
+Гілка оплати припиняє очікування при настанні дедлайну та завершується через noResponseDone.
+Гілка таймера також завершується після відповідних перевірок і переходів.
+Усі термінальні точки гілки оплати та таймера ведуть до join.
+Після join є кінцева точка processEnd([Кінець процесу]).
+Інших нових розбіжностей у наданій діаграмі та spec.md не виявлено.
