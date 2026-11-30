@@ -491,3 +491,129 @@ flowchart TD
 Якщо запізнілий вебхук взагалі не надходить, основний JOIN і processEnd все одно досяжні.
 Діаграма узгоджена з четвертою sequence diagram lab-3 щодо методів handlePaymentWebhook, перевірки статусу та створення звернення до підтримки.
 Інших розбіжностей у наданій діаграмі та spec.md не виявлено.
+
+## Діалог 5 - фінальна перевірка діаграми
+
+**Запит:**
+
+Перевіривши виправлену діаграму я помітив що запізнілий вебхук запускається як третя паралельна гілка разом з таймером та оплатою
+Вебхук повинен бути окремою зовнішньою подією яка може надійти після завершення основного процесу, а не обов'язковою гілкою
+Виправ цей момент відповідно до уточнення 3. Також перевір чи join очікує завершення лише двох паралельних гілок, чи альтернативні виходи гілки оплати правильно об'єднані та чи очікування користувача і відповіді шлюзу обмежене дедлайном
+Не додавай нових вимог та надай повний виправлений код діаграми
+
+**Відповідь:**
+
+Parse error on line 78:
+...о вебхука завершено"])    gatewayWebho...
+-----------------------^
+Expecting 'SQE', 'DOUBLECIRCLEEND', 'PE', '-)', 'STADIUMEND', 'SUBROUTINEEND', 'PIPE', 'CYLINDEREND', 'DIAMOND_STOP', 'TAGEND', 'TRAPEND', 'INVTRAPEND', 'UNICODE_TEXT', 'TEXT', 'TAGSTART', got 'STR'
+
+Перевірка:
+
+JOIN очікує лише гілки таймера та оплати.
+Усі альтернативні завершення гілки оплати підключені до JOIN.
+Очікування відповіді шлюзу повторно перевіряє дедлайн і завершується по його настанню.
+Повторна оплата не перезапускає таймер і перевіряється в межах дедлайну.
+Запізнілий вебхук не є паралельною гілкою і не входить до JOIN.
+Основний процес може завершитися без надходження запізнілого вебхука.
+Обробка запізнілого вебхука узгоджена з четвертою sequence diagram lab-3: перевірка статусу, фіксація конфлікту для Cancelled, звернення до підтримки без зміни статусу та створення квитків.
+Інших нових розбіжностей не додано.
+
+Виправленний код:
+```mermaid
+flowchart TD
+    start([Початок]) --> userCreate["Користувач створює замовлення"]
+    userCreate --> createPending["Система замовлень: зберегти замовлення зі статусом Pending"]
+    createPending --> parallel["ПАРАЛЕЛЬНО: запустити таймер і процес оплати"]
+
+    subgraph Timer["Гілка таймера"]
+        timerStart["Запустити таймер на 10 хвилин від створення замовлення"]
+        wait10["Очікувати завершення 10 хвилин"]
+        checkTimeout{"Замовлення Pending і підтвердження оплати не отримано?"}
+        cancel["Скасувати замовлення лише якщо воно Pending і неоплачене"]
+        cancelSuccess{"Перехід у Cancelled успішний?"}
+        releaseSeats["Сервіс бронювання місць: звільнити місця"]
+        noRelease["Не звільняти місця"]
+        timerDone([Гілка таймера завершена])
+
+        timerStart --> wait10 --> checkTimeout
+        checkTimeout -- "Так" --> cancel --> cancelSuccess
+        cancelSuccess -- "Так" --> releaseSeats --> timerDone
+        cancelSuccess -- "Ні" --> noRelease --> timerDone
+        checkTimeout -- "Ні" --> timerDone
+    end
+
+    subgraph Payment["Гілка оплати"]
+        confirm["Користувач підтверджує оплату"]
+        calculate["Система замовлень: розрахувати суму"]
+        vip{"Користувач має VIP-статус?"}
+        discount["Застосувати знижку 10%"]
+        regularAmount["Використати суму без VIP-знижки"]
+        sendRequest["Надіслати запит на оплату платіжному шлюзу"]
+        waitResponse["Очікувати відповідь платіжного шлюзу"]
+        deadlineReached{"Дедлайн у 10 хвилин минув?"}
+        noResponse["Відповіді ще немає; таймер продовжує працювати"]
+        noResponseDone([Очікування припинено])
+
+        response{"Відповідь платіжного шлюзу"}
+        transition["Перевести Pending у Paid лише за успішного підтвердження до дедлайну"]
+        paid{"Перехід у Paid виконано?"}
+        createTickets["Сервіс квитків: створити квитки з QR-кодами"]
+        emailTickets["Email-сервіс: надіслати квитки користувачу"]
+        paymentDone([Оплату та підтвердження завершено])
+
+        unchanged["Не змінювати статус і не створювати квитки"]
+        unchangedDone([Обробку відповіді завершено])
+
+        pending{"Замовлення Pending і дедлайн ще не настав?"}
+        showError["Повідомити користувача про помилку та запропонувати повторити оплату"]
+        retry{"Користувач повторює оплату до дедлайну?"}
+        noRetry([Гілка оплати завершена])
+
+        confirm --> calculate --> vip
+        vip -- "Так" --> discount --> sendRequest
+        vip -- "Ні" --> regularAmount --> sendRequest
+
+        sendRequest --> waitResponse --> deadlineReached
+        deadlineReached -- "Так" --> noResponseDone
+        deadlineReached -- "Ні" --> noResponse --> waitResponse
+
+        waitResponse --> response
+        response -- "Успішна оплата" --> transition --> paid
+        paid -- "Так" --> createTickets --> emailTickets --> paymentDone
+        paid -- "Ні" --> unchanged --> unchangedDone
+
+        response -- "Платіж відхилено" --> pending
+        pending -- "Так" --> showError --> retry
+        retry -- "Так" --> confirm
+        retry -- "Ні" --> noRetry
+        pending -- "Ні" --> unchanged
+    end
+
+    subgraph LateWebhook["Зовнішня подія: запізнілий вебхук"]
+        gatewayWebhook["Платіжний шлюз: paymentSucceeded(orderId)"]
+        webhookHandler["Обробник вебхуків: handlePaymentWebhook(orderId, Success)"]
+        getStatus["Сервіс замовлень: отримати поточний статус"]
+        cancelledStatus{"Поточний статус — Cancelled?"}
+        conflict["Зафіксувати конфлікт; статус не змінювати"]
+        noTickets["Квитки не створювати"]
+        support["Створити звернення до служби підтримки"]
+        lateDone([Обробку запізнілого вебхука завершено])
+
+        gatewayWebhook --> webhookHandler --> getStatus --> cancelledStatus
+        cancelledStatus -- "Так" --> conflict --> noTickets --> support --> lateDone
+        cancelledStatus -- "Ні" --> lateDone
+    end
+
+    parallel --> timerStart
+    parallel --> confirm
+
+    timerDone --> join["JOIN: дочекатися двох паралельних гілок"]
+    paymentDone --> join
+    unchangedDone --> join
+    noRetry --> join
+    noResponseDone --> join
+    join --> processEnd([Кінець основного процесу])
+
+    processEnd -. "пізніше може надійти зовнішній webhook" .-> gatewayWebhook
+```
