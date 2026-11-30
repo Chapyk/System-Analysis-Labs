@@ -372,3 +372,121 @@ flowchart TD
 Усі термінальні точки гілки оплати та таймера ведуть до join.
 Після join є кінцева точка processEnd([Кінець процесу]).
 Інших нових розбіжностей у наданій діаграмі та spec.md не виявлено.
+
+## Діалог 4 - виправлення обробки запізнілої оплати
+
+**Запит:**
+
+У діаграмі я знайшов третю розбіжність, обробка запізнілого підтвердження оплати знаходиться всередині гілки оплати, яка після дедлайну вже завершується
+Я додав уточнення 3 у spec.md щодо окремої обробки запізнілого вебхука. Виправ діаграму відповідно до цього уточнення та звір її з четвертою sequence diagram з lab-3
+Також у минулому виправленні ти не показав що відбувається якщо дедлайн ще не настав, а відповідь від платіжного шлюзу досі не надійшла. Виправ цей момент відповідно до уточнення 2
+Перевір чи всі гілки процесу можуть завершитися, навіть якщо запізнілий вебхук взагалі не надійде
+Не додавай нових вимог від себе та надай повний виправлений код діаграми, файли самостійно не змінюй
+
+**Відповідь:**
+
+```mermaid
+flowchart TD
+    start([Початок]) --> userCreate["Користувач створює замовлення"]
+    userCreate --> createPending["Система замовлень: зберегти замовлення зі статусом Pending"]
+    createPending --> parallel["ПАРАЛЕЛЬНО: запустити таймер, процес оплати та окрему обробку вебхуків"]
+
+    subgraph Timer["Таймер оплати"]
+        timerStart["Запустити таймер на 10 хвилин від створення замовлення"]
+        wait10["Очікувати завершення 10 хвилин"]
+        checkTimeout{"Замовлення Pending і підтвердження оплати не отримано?"}
+        cancel["Скасувати замовлення лише якщо воно Pending і неоплачене"]
+        cancelSuccess{"Перехід у Cancelled успішний?"}
+        releaseSeats["Сервіс бронювання місць: звільнити місця"]
+        noRelease["Не звільняти місця"]
+        timerDone([Гілка таймера завершена])
+
+        timerStart --> wait10 --> checkTimeout
+        checkTimeout -- "Так" --> cancel --> cancelSuccess
+        cancelSuccess -- "Так" --> releaseSeats --> timerDone
+        cancelSuccess -- "Ні" --> noRelease --> timerDone
+        checkTimeout -- "Ні" --> timerDone
+    end
+
+    subgraph Payment["Основна оплата"]
+        confirm["Користувач підтверджує оплату"]
+        calculate["Система замовлень: розрахувати суму"]
+        vip{"Користувач має VIP-статус?"}
+        discount["Застосувати знижку 10%"]
+        regularAmount["Використати суму без VIP-знижки"]
+        sendRequest["Надіслати запит на оплату платіжному шлюзу"]
+        waitResponse["Очікувати відповідь платіжного шлюзу"]
+        deadlineReached{"Дедлайн у 10 хвилин від створення замовлення минув?"}
+        response{"Відповідь платіжного шлюзу надійшла?"}
+        noResponse["Відповіді поки немає; таймер продовжує працювати"]
+        noResponseDone([Очікування відповіді припинено])
+        result{"Результат відповіді"}
+
+        transition["Перевести Pending у Paid лише за успішного підтвердження до дедлайну"]
+        paid{"Перехід у Paid виконано?"}
+        createTickets["Сервіс квитків: створити квитки з QR-кодами"]
+        emailTickets["Email-сервіс: надіслати квитки користувачу"]
+        paymentDone([Оплату та підтвердження завершено])
+
+        pending{"Замовлення Pending і дедлайн ще не настав?"}
+        showError["Повідомити користувача про помилку та запропонувати повторити оплату"]
+        retry{"Користувач повторює оплату до дедлайну?"}
+        noRetry([Гілка оплати завершена])
+
+        confirm --> calculate --> vip
+        vip -- "Так" --> discount --> sendRequest
+        vip -- "Ні" --> regularAmount --> sendRequest
+        sendRequest --> waitResponse --> deadlineReached
+
+        deadlineReached -- "Так" --> noResponseDone
+        deadlineReached -- "Ні" --> response
+        response -- "Так" --> result
+        response -- "Ні" --> noResponse --> waitResponse
+
+        result -- "Успішна оплата" --> transition --> paid
+        paid -- "Так" --> createTickets --> emailTickets --> paymentDone
+        paid -- "Ні" --> noRetry
+
+        result -- "Платіж відхилено" --> pending
+        pending -- "Так" --> showError --> retry
+        retry -- "Так" --> confirm
+        retry -- "Ні" --> noRetry
+        pending -- "Ні" --> noRetry
+    end
+
+    subgraph LateWebhook["Окрема обробка запізнілого вебхука"]
+        gatewayWebhook["Платіжний шлюз: надіслати paymentSucceeded(orderId)"]
+        webhookHandler["Обробник вебхуків: handlePaymentWebhook(orderId, Success)"]
+        getStatus["Сервіс замовлень: отримати поточний статус замовлення"]
+        cancelledStatus{"Поточний статус — Cancelled?"}
+        conflict["Зафіксувати конфлікт; статус не змінювати"]
+        noTickets["Квитки не створювати"]
+        support["Створити звернення до служби підтримки"]
+        lateDone([Обробку запізнілого вебхука завершено])
+
+        gatewayWebhook --> webhookHandler --> getStatus --> cancelledStatus
+        cancelledStatus -- "Так" --> conflict --> noTickets --> support --> lateDone
+        cancelledStatus -- "Ні" --> lateDone
+    end
+
+    parallel --> timerStart
+    parallel --> confirm
+    parallel --> gatewayWebhook
+
+    timerDone --> join["JOIN: дочекатися завершення гілки таймера та основної гілки оплати"]
+    paymentDone --> join
+    noRetry --> join
+    noResponseDone --> join
+    join --> processEnd([Кінець основного процесу])
+```
+
+Уточнена перевірка:
+
+Якщо дедлайн ще не настав і відповіді немає, noResponse повертає очікування до перевірки відповіді й дедлайну.
+Якщо дедлайн настав раніше відповіді, основна гілка оплати завершується через noResponseDone.
+Запізнілий вебхук винесено в окрему подію; він не входить до JOIN.
+Якщо замовлення має статус Cancelled, обробник фіксує конфлікт і створює звернення до підтримки.
+Статус не змінюється, квитки не створюються.
+Якщо запізнілий вебхук взагалі не надходить, основний JOIN і processEnd все одно досяжні.
+Діаграма узгоджена з четвертою sequence diagram lab-3 щодо методів handlePaymentWebhook, перевірки статусу та створення звернення до підтримки.
+Інших розбіжностей у наданій діаграмі та spec.md не виявлено.
