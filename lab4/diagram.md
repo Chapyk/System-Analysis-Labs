@@ -236,3 +236,101 @@ flowchart TD
     noResponseDone --> join
     join --> processEnd([Кінець процесу])
 ```
+
+## Виправлений код - розбіжність 3
+
+```mermaid
+flowchart TD
+    start([Початок]) --> userCreate["Користувач створює замовлення"]
+    userCreate --> createPending["Система замовлень: зберегти замовлення зі статусом Pending"]
+    createPending --> parallel["ПАРАЛЕЛЬНО: запустити таймер, процес оплати та окрему обробку вебхуків"]
+
+    subgraph Timer["Таймер оплати"]
+        timerStart["Запустити таймер на 10 хвилин від створення замовлення"]
+        wait10["Очікувати завершення 10 хвилин"]
+        checkTimeout{"Замовлення Pending і підтвердження оплати не отримано?"}
+        cancel["Скасувати замовлення лише якщо воно Pending і неоплачене"]
+        cancelSuccess{"Перехід у Cancelled успішний?"}
+        releaseSeats["Сервіс бронювання місць: звільнити місця"]
+        noRelease["Не звільняти місця"]
+        timerDone([Гілка таймера завершена])
+
+        timerStart --> wait10 --> checkTimeout
+        checkTimeout -- "Так" --> cancel --> cancelSuccess
+        cancelSuccess -- "Так" --> releaseSeats --> timerDone
+        cancelSuccess -- "Ні" --> noRelease --> timerDone
+        checkTimeout -- "Ні" --> timerDone
+    end
+
+    subgraph Payment["Основна оплата"]
+        confirm["Користувач підтверджує оплату"]
+        calculate["Система замовлень: розрахувати суму"]
+        vip{"Користувач має VIP-статус?"}
+        discount["Застосувати знижку 10%"]
+        regularAmount["Використати суму без VIP-знижки"]
+        sendRequest["Надіслати запит на оплату платіжному шлюзу"]
+        waitResponse["Очікувати відповідь платіжного шлюзу"]
+        deadlineReached{"Дедлайн у 10 хвилин від створення замовлення минув?"}
+        response{"Відповідь платіжного шлюзу надійшла?"}
+        noResponse["Відповіді поки немає; таймер продовжує працювати"]
+        noResponseDone([Очікування відповіді припинено])
+        result{"Результат відповіді"}
+
+        transition["Перевести Pending у Paid лише за успішного підтвердження до дедлайну"]
+        paid{"Перехід у Paid виконано?"}
+        createTickets["Сервіс квитків: створити квитки з QR-кодами"]
+        emailTickets["Email-сервіс: надіслати квитки користувачу"]
+        paymentDone([Оплату та підтвердження завершено])
+
+        pending{"Замовлення Pending і дедлайн ще не настав?"}
+        showError["Повідомити користувача про помилку та запропонувати повторити оплату"]
+        retry{"Користувач повторює оплату до дедлайну?"}
+        noRetry([Гілка оплати завершена])
+
+        confirm --> calculate --> vip
+        vip -- "Так" --> discount --> sendRequest
+        vip -- "Ні" --> regularAmount --> sendRequest
+        sendRequest --> waitResponse --> deadlineReached
+
+        deadlineReached -- "Так" --> noResponseDone
+        deadlineReached -- "Ні" --> response
+        response -- "Так" --> result
+        response -- "Ні" --> noResponse --> waitResponse
+
+        result -- "Успішна оплата" --> transition --> paid
+        paid -- "Так" --> createTickets --> emailTickets --> paymentDone
+        paid -- "Ні" --> noRetry
+
+        result -- "Платіж відхилено" --> pending
+        pending -- "Так" --> showError --> retry
+        retry -- "Так" --> confirm
+        retry -- "Ні" --> noRetry
+        pending -- "Ні" --> noRetry
+    end
+
+    subgraph LateWebhook["Окрема обробка запізнілого вебхука"]
+        gatewayWebhook["Платіжний шлюз: надіслати paymentSucceeded(orderId)"]
+        webhookHandler["Обробник вебхуків: handlePaymentWebhook(orderId, Success)"]
+        getStatus["Сервіс замовлень: отримати поточний статус замовлення"]
+        cancelledStatus{"Поточний статус — Cancelled?"}
+        conflict["Зафіксувати конфлікт; статус не змінювати"]
+        noTickets["Квитки не створювати"]
+        support["Створити звернення до служби підтримки"]
+        lateDone([Обробку запізнілого вебхука завершено])
+
+        gatewayWebhook --> webhookHandler --> getStatus --> cancelledStatus
+        cancelledStatus -- "Так" --> conflict --> noTickets --> support --> lateDone
+        cancelledStatus -- "Ні" --> lateDone
+    end
+
+    parallel --> timerStart
+    parallel --> confirm
+    parallel --> gatewayWebhook
+
+    timerDone --> join["JOIN: дочекатися завершення гілки таймера та основної гілки оплати"]
+    paymentDone --> join
+    noRetry --> join
+    noResponseDone --> join
+    join --> processEnd([Кінець основного процесу])
+```
+
