@@ -879,3 +879,121 @@ payment_deadline має задаватися під час створення з
 SCREENING.price варто залишити в SCREENING: це узгоджується з початковою специфікацією lab-1. Якщо ER-модель має також зберігати заявку для підтримки після пізньої оплати, можна додати SUPPORT_CASE; якщо її створює зовнішній сервіс, окрема сутність у цій моделі не обов’язкова.
 
 Файлів не змінював.
+
+## Діалог 8 - виправлення er моделі
+
+**Запит:**
+
+Я додав уточнення у lab-1-er-model/spec.md для узгодження er моделі з наступними лабораторними роботами
+Онови er діаграму відповідно до цих уточнень, збережи всі необхідні сутності та зв'язки з початкової діаграми
+Перевір зв'язки між новими сутностями, типи ідентифікаторів та нормалізацію
+Не додавай нових вимог від себе, надай повний код er діаграми у форматі mermaid та поясни внесені зміни
+Файли самостійно не змінюй
+
+**Відповідь:**
+
+Нижче — повний варіант діаграми за уточненнями у специфікації lab-1. Файли не змінював.
+
+```mermaid
+erDiagram
+
+    USER {
+        string id PK
+        string email
+        string phone
+        string name
+        boolean vip_status
+    }
+
+    MOVIE {
+        string id PK
+        string title
+        int duration_minutes
+        string age_rating
+    }
+
+    GENRE {
+        string id PK
+        string name
+    }
+
+    HALL {
+        string id PK
+        string name
+        int capacity
+    }
+
+    SCREENING {
+        string id PK
+        string movie_id FK
+        string hall_id FK
+        datetime start_time
+        decimal price
+    }
+
+    SEAT {
+        string id PK
+        string hall_id FK
+        int seat_row
+        int seat_number
+    }
+
+    ORDER {
+        string id PK
+        string user_id FK
+        string screening_id FK
+        string status
+        decimal amount
+        datetime payment_deadline
+    }
+
+    ORDER_SEAT {
+        string id PK
+        string order_id FK
+        string seat_id FK
+        string status
+    }
+
+    PAYMENT {
+        string id PK
+        string order_id FK
+        string status
+    }
+
+    SUPPORT_CASE {
+        string id PK
+        string payment_id FK
+    }
+
+    TICKET {
+        string id PK
+        string order_seat_id FK
+        string qr_code
+        string status
+    }
+
+    MOVIE }o--o{ GENRE : has
+    MOVIE ||--o{ SCREENING : has
+    HALL ||--o{ SCREENING : hosts
+
+    HALL ||--o{ SEAT : contains
+    USER ||--o{ ORDER : places
+    SCREENING ||--o{ ORDER : booked_for
+    ORDER ||--o{ ORDER_SEAT : reserves
+    SEAT ||--o{ ORDER_SEAT : selected_in
+
+    ORDER ||--o{ PAYMENT : has_attempts
+    PAYMENT ||--o| SUPPORT_CASE : escalates_to
+    ORDER_SEAT ||--o| TICKET : issues
+```
+Що змінилося
+Додано ORDER зі статусом, сумою та дедлайном. Одне замовлення вказує на одного користувача й один сеанс; дедлайн задається при створенні та не перезапускається повторною оплатою.
+Додано SEAT для місць конкретного залу та ORDER_SEAT для їх бронювання зі статусом held, confirmed або released.
+Додано PAYMENT: один запис відповідає одній спробі, тому замовлення може мати кілька спроб.
+Додано SUPPORT_CASE, пов’язаний зі спробою оплати, для звернень щодо запізнілих платежів.
+У USER додано vip_status.
+TICKET тепер пов’язаний із ORDER_SEAT і має qr_code. Його створюють лише після переходу замовлення в Paid; статус бронювання після скасування стає released.
+Початкові сутності та зв’язок MOVIE—GENRE збережені. Зв’язки користувача та сеансу з квитком тепер проходять через ORDER і ORDER_SEAT, а не дублюються у TICKET. Так користувача й сеанс квитка можна визначити через замовлення, без повторного зберігання тих самих зовнішніх ключів. Ряд і номер місця перенесені з квитка до SEAT, бо місце потрібно знати вже на етапі бронювання.
+
+Усі id та зовнішні ключі в діаграмі мають тип string; price лишається в SCREENING. Стани held/confirmed/released та правило створення квитка після оплати є бізнес-обмеженнями — Mermaid ER-діаграма показує сутності й зв’язки, але не може сама гарантувати ці переходи. Аналогічно, заборона одночасно бронювати те саме місце для одного сеансу має забезпечуватися обмеженням у базі даних або транзакційною перевіркою.
+    
