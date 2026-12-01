@@ -39,4 +39,4 @@ Activity diagram зручніша для цього процесу, оскіль
 Оновлено er модель та матрицю трасування, у діаграмі відображено всі чотири сценарії з третьої лаби
 Порівняв сутності er моделі, вимоги другої лаби та сценарії третьої лаби з activity diagram
 
-Здача: (а) GitHub: https://github.com/Chapyk/System-Analysis-Labs/edit/main/lab4; (б) цей заповнений DEFENSE.
+Здача: (а) [GitHub PR](https://github.com/Chapyk/System-Analysis-Labs/pull/1); (б) цей заповнений DEFENSE
