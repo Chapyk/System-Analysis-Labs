@@ -1,3 +1,4 @@
+```mermaid
 erDiagram
 
     USER {
@@ -88,3 +89,4 @@ erDiagram
     ORDER ||--o{ PAYMENT : has_attempts
     PAYMENT ||--o| SUPPORT_CASE : escalates_to
     ORDER_SEAT ||--o| TICKET : issues
+```
