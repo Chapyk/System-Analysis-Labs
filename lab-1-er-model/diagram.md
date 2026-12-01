@@ -1,3 +1,4 @@
+```mermaid
 erDiagram
 
     USER {
@@ -5,6 +6,7 @@ erDiagram
         string email
         string phone
         string name
+        boolean vip_status
     }
 
     MOVIE {
@@ -33,17 +35,58 @@ erDiagram
         decimal price
     }
 
-    TICKET {
+    SEAT {
         string id PK
-        string screening_id FK
-        string user_id FK
+        string hall_id FK
         int seat_row
         int seat_number
+    }
+
+    ORDER {
+        string id PK
+        string user_id FK
+        string screening_id FK
+        string status
+        decimal amount
+        datetime payment_deadline
+    }
+
+    ORDER_SEAT {
+        string id PK
+        string order_id FK
+        string seat_id FK
+        string status
+    }
+
+    PAYMENT {
+        string id PK
+        string order_id FK
+        string status
+    }
+
+    SUPPORT_CASE {
+        string id PK
+        string payment_id FK
+    }
+
+    TICKET {
+        string id PK
+        string order_seat_id FK
+        string qr_code
         string status
     }
 
     MOVIE }o--o{ GENRE : has
     MOVIE ||--o{ SCREENING : has
     HALL ||--o{ SCREENING : hosts
-    USER ||--o{ TICKET : buys
-    SCREENING ||--o{ TICKET : contains
+
+    HALL ||--o{ SEAT : contains
+    USER ||--o{ ORDER : places
+    SCREENING ||--o{ ORDER : booked_for
+    ORDER ||--o{ ORDER_SEAT : reserves
+    SEAT ||--o{ ORDER_SEAT : selected_in
+
+    ORDER ||--o{ PAYMENT : has_attempts
+    PAYMENT ||--o| SUPPORT_CASE : escalates_to
+    ORDER_SEAT ||--o| TICKET : issues
+```
