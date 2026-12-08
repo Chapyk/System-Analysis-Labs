@@ -112,8 +112,8 @@ interface "IEmail" as IEmail
 Gateway - IPaymentGateway
 Payments -( IPaymentGateway
 
-Gateway - IIncomingPaymentWebhook
-Webhook -( IIncomingPaymentWebhook
+Webhook - IIncomingPaymentWebhook
+Gateway -( IIncomingPaymentWebhook
 
 Email - IEmail
 Notifications -( IEmail
