@@ -1,0 +1,140 @@
+@startuml
+title Component Diagram - Cinema Ticket Booking System
+
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+package "Cinema Ticket Booking System" {
+  component "UI" as UI
+  component "API / Backend" as API
+  component "Auth Service" as Auth
+  component "Catalog Service" as Catalog
+  component "Order Service" as Orders
+  component "Reservation Service" as Reservations
+  component "Payment Service" as Payments
+  component "Timer" as Timer
+  component "Webhook Handler" as Webhook
+  component "Ticket Service" as Tickets
+  component "Notification Service" as Notifications
+  component "Support Service" as Support
+  component "Data Access" as DataAccess
+  component "Database" as Database
+
+  interface "IUserAPI" as IUserAPI
+  interface "IAuth" as IAuth
+  interface "ICatalog" as ICatalog
+  interface "IOrder" as IOrder
+  interface "IReservation" as IReservation
+  interface "IPayment" as IPayment
+  interface "ITimer" as ITimer
+  interface "ITicket" as ITicket
+  interface "INotification" as INotification
+  interface "ISupport" as ISupport
+  interface "IDataAccess" as IDataAccess
+  interface "IDatabase" as IDatabase
+
+  UI -( IUserAPI
+  API - IUserAPI
+
+  API -( IAuth
+  Auth - IAuth
+
+  API -( ICatalog
+  Catalog - ICatalog
+
+  API -( IOrder
+  Orders - IOrder
+
+  API -( IReservation
+  Reservations - IReservation
+
+  API -( IPayment
+  Payments - IPayment
+
+  API -( ITimer
+  Timer - ITimer
+
+  Webhook -( IOrder
+  Orders - IOrder
+
+  API -( ITicket
+  Tickets - ITicket
+
+  API -( INotification
+  Notifications - INotification
+
+  API -( ISupport
+  Support - ISupport
+
+  Auth -( IDataAccess
+  Catalog -( IDataAccess
+  Orders -( IDataAccess
+  Reservations -( IDataAccess
+  Payments -( IDataAccess
+  Tickets -( IDataAccess
+  Notifications -( IDataAccess
+  Support -( IDataAccess
+  DataAccess - IDataAccess
+
+  DataAccess -( IDatabase
+  Database - IDatabase
+
+  Orders -( IReservation
+  Reservations - IReservation
+
+  Orders -( IPayment
+  Payments - IPayment
+
+  Timer -( IOrder
+  Orders - IOrder
+
+  Orders -( ITicket
+  Tickets - ITicket
+
+  Tickets -( INotification
+  Notifications - INotification
+
+  Webhook -( IOrder
+  Orders - IOrder
+
+  Webhook -( ISupport
+  Support - ISupport
+}
+
+component "Payment Gateway" as Gateway
+component "Email Service" as Email
+
+interface "IPaymentGateway" as IPaymentGateway
+interface "IIncomingPaymentWebhook" as IIncomingPaymentWebhook
+interface "IEmail" as IEmail
+
+Gateway - IPaymentGateway
+Payments -( IPaymentGateway
+
+Gateway - IIncomingPaymentWebhook
+Webhook -( IIncomingPaymentWebhook
+
+Email - IEmail
+Notifications -( IEmail
+
+note right of Timer
+  The 10-minute payment deadline starts
+  when an order becomes Pending and
+  is not restarted by retries.
+end note
+
+note bottom of API
+  Handles requests and the virtual queue
+  for the modular monolith.
+end note
+
+note bottom of Orders
+  VIP discount: 10%
+  Tickets are created only after
+  transition to Paid.
+  A late success webhook for Cancelled
+  creates a Support case and creates no tickets.
+end note
+
+@enduml
