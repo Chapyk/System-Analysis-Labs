@@ -52,7 +52,7 @@ package "Cinema Ticket Booking System" {
   API -( IPayment
   Payments - IPayment
 
-  API -( ITimer
+  Orders -( ITimer
   Timer - ITimer
 
   Webhook -( IOrder
