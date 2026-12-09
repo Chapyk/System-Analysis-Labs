@@ -5,8 +5,8 @@ scale 1800 width
 skinparam componentStyle rectangle
 skinparam packageStyle rectangle
 skinparam linetype polyline
-skinparam nodesep 35
-skinparam ranksep 55
+skinparam nodesep 24
+skinparam ranksep 45
 skinparam interface {
   BackgroundColor #FFFFFF
   BorderColor #181818
@@ -16,56 +16,51 @@ skinparam interface {
 package "Cinema Ticket Booking System" {
   package "UI Level" {
     component "UI" as UI
+    interface "IUserAPI" as IUserAPI
   }
 
   package "API Level" {
     component "API / Backend" as API
   }
 
-  package "Interfaces" {
-    together {
-      interface "IUserAPI" as IUserAPI
-      interface "IAuth" as IAuth
-      interface "ICatalog" as ICatalog
-      interface "IOrder" as IOrder
-      interface "IReservation" as IReservation
-      interface "IPayment" as IPayment
-      interface "ITimer" as ITimer
-      interface "ITicket" as ITicket
-      interface "INotification" as INotification
-      interface "ISupport" as ISupport
-      interface "IDataAccess" as IDataAccess
-      interface "IDatabase" as IDatabase
-    }
-  }
-
   package "Services" {
     together {
       component "Auth Service" as Auth
+      interface "IAuth" as IAuth
       component "Catalog Service" as Catalog
+      interface "ICatalog" as ICatalog
       component "Order Service" as Orders
+      interface "IOrder" as IOrder
       component "Reservation Service" as Reservations
+      interface "IReservation" as IReservation
       component "Payment Service" as Payments
+      interface "IPayment" as IPayment
     }
     together {
       component "Timer" as Timer
+      interface "ITimer" as ITimer
       component "Webhook Handler" as Webhook
       component "Ticket Service" as Tickets
+      interface "ITicket" as ITicket
       component "Notification Service" as Notifications
+      interface "INotification" as INotification
       component "Support Service" as Support
+      interface "ISupport" as ISupport
     }
   }
 
   package "Data Access Level" {
     component "Data Access" as DataAccess
+    interface "IDataAccess" as IDataAccess
   }
 
   package "Database Level" {
     component "Database" as Database
+    interface "IDatabase" as IDatabase
   }
 
   UI -[hidden]down- API
-  API -[hidden]down- IUserAPI
+  UI -[hidden]right- IUserAPI
   Auth -[hidden]right- Catalog
   Catalog -[hidden]right- Orders
   Orders -[hidden]right- Reservations
@@ -98,7 +93,6 @@ package "Cinema Ticket Booking System" {
   Timer - ITimer
 
   Orders -( IReservation
-  Reservations - IReservation
 
   Orders -( IPayment
   Payments - IPayment
@@ -147,5 +141,23 @@ Gateway -( IIncomingPaymentWebhook
 
 Email - IEmail
 Notifications -( IEmail
+
+note right of Timer
+  10-minute timer starts when
+  the order becomes Pending.
+  It is not restarted by retries.
+end note
+
+note bottom of Orders
+  VIP discount: 10%.
+  Tickets are created only after
+  transition to Paid.
+end note
+
+note bottom of Support
+  Late success for a Cancelled order
+  creates a Support case.
+  No tickets are created.
+end note
 
 @enduml
