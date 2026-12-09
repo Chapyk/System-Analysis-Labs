@@ -1,0 +1,190 @@
+@startuml
+title Component Diagram - Cinema Ticket Booking System
+scale 2200 width
+
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam nodesep 55
+skinparam ranksep 60
+skinparam interfaceStyle rectangle
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #181818
+  FontSize 12
+}
+
+package "Cinema Ticket Booking System" {
+  package "UI Level" {
+    component "UI" as UI
+  }
+
+  package "API Level" {
+    component "API / Backend" as API
+  }
+
+  package "Services" {
+    together {
+      component "Auth Service" as Auth
+      component "Catalog Service" as Catalog
+      component "Order Service" as Orders
+      component "Reservation Service" as Reservations
+      component "Payment Service" as Payments
+    }
+    together {
+      component "Timer" as Timer
+      component "Webhook Handler" as Webhook
+      interface "IIncomingPaymentWebhook\n<<provided>>" as IIncomingPaymentWebhook
+      component "Ticket Service" as Tickets
+      component "Notification Service" as Notifications
+      component "Support Service" as Support
+    }
+  }
+
+  package "Data Access Level" {
+    component "Data Access" as DataAccess
+  }
+
+  package "Database Level" {
+    component "Database" as Database
+  }
+
+  interface "IUserAPI\n<<provided>>" as IUserAPI
+  interface "IAuth\n<<provided>>" as IAuth
+  interface "ICatalog\n<<provided>>" as ICatalog
+  interface "IOrder\n<<provided>>" as IOrder
+  interface "IReservation\n<<provided>>" as IReservation
+  interface "IPayment\n<<provided>>" as IPayment
+  interface "ITimer\n<<provided>>" as ITimer
+  interface "ITicket\n<<provided>>" as ITicket
+  interface "INotification\n<<provided>>" as INotification
+  interface "ISupport\n<<provided>>" as ISupport
+  interface "IDataAccess\n<<provided>>" as IDataAccess
+  interface "IDatabase\n<<provided>>" as IDatabase
+
+  IAuth -[hidden]right- ICatalog
+  ICatalog -[hidden]right- IReservation
+  IReservation -[hidden]right- IPayment
+  ITicket -[hidden]right- INotification
+  INotification -[hidden]right- ISupport
+
+  UI -[hidden]down- API
+  UI -[hidden]down- IUserAPI
+  IUserAPI -[hidden]down- API
+  Auth -[hidden]right- Catalog
+  Catalog -[hidden]right- Orders
+  Orders -[hidden]right- Reservations
+  Reservations -[hidden]right- Payments
+  Auth -[hidden]down- IAuth
+  Catalog -[hidden]down- ICatalog
+  Orders -[hidden]down- IOrder
+  Reservations -[hidden]down- IReservation
+  Payments -[hidden]down- IPayment
+  Auth -[hidden]down- Timer
+  Timer -[hidden]right- Webhook
+  Webhook -[hidden]right- IIncomingPaymentWebhook
+  IIncomingPaymentWebhook -[hidden]right- Tickets
+  Tickets -[hidden]right- Notifications
+  Notifications -[hidden]right- Support
+  Timer -[hidden]down- ITimer
+  Tickets -[hidden]down- ITicket
+  Notifications -[hidden]down- INotification
+  Support -[hidden]down- ISupport
+  Payments -[hidden]down- DataAccess
+  Support -[hidden]down- DataAccess
+  DataAccess -[hidden]down- Database
+  DataAccess -[hidden]down- IDataAccess
+  Database -[hidden]down- IDatabase
+
+  IUserAPI <-- API
+  UI ..> IUserAPI
+
+  API ..> IAuth
+  IAuth <-- Auth
+
+  API ..> ICatalog
+  ICatalog <-- Catalog
+
+  API ..> IOrder
+  IOrder <-- Orders
+
+  API ..> IReservation
+  IReservation <-- Reservations
+  Orders ..> IReservation
+
+  Orders ..> ITimer
+  ITimer <-- Timer
+
+  Orders ..> IPayment
+  IPayment <-- Payments
+
+  Timer ..> IOrder
+  Webhook ..> IOrder
+
+  Orders ..> ITicket
+  ITicket <-- Tickets
+
+  Orders ..> INotification
+  INotification <-- Notifications
+
+  Orders ..> ISupport
+  ISupport <-- Support
+
+  Auth ..> IDataAccess
+  Catalog ..> IDataAccess
+  Orders ..> IDataAccess
+  Reservations ..> IDataAccess
+  Payments ..> IDataAccess
+  Tickets ..> IDataAccess
+  Notifications ..> IDataAccess
+  Support ..> IDataAccess
+  IDataAccess <-- DataAccess
+
+  DataAccess ..> IDatabase
+  IDatabase <-- Database
+}
+
+package "External Integrations" {
+  component "Payment Gateway" as Gateway
+  component "Email Service" as Email
+  interface "IPaymentGateway\n<<provided>>" as IPaymentGateway
+  interface "IEmail\n<<provided>>" as IEmail
+
+  Gateway -[hidden]down- IPaymentGateway
+  IPaymentGateway -[hidden]right- Email
+  Email -[hidden]right- IEmail
+}
+
+Gateway --> IPaymentGateway
+Payments ..> IPaymentGateway
+
+Webhook --> IIncomingPaymentWebhook
+Gateway ..> IIncomingPaymentWebhook
+
+Email --> IEmail
+Notifications ..> IEmail
+
+note right of Timer
+  10-minute timer starts when
+  the order becomes Pending.
+  It is not restarted by retries.
+end note
+
+note bottom of Orders
+  VIP discount: 10%.
+  Tickets are created only after
+  transition to Paid.
+end note
+
+note bottom of Support
+  Late success for a Cancelled order
+  creates a Support case.
+  No tickets are created.
+end note
+
+legend bottom
+  Solid arrow = provided interface
+  Dashed arrow = required interface
+endlegend
+
+@enduml
