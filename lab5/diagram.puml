@@ -1,38 +1,83 @@
 @startuml
 title Component Diagram - Cinema Ticket Booking System
+scale 1800 width
 
 skinparam componentStyle rectangle
 skinparam packageStyle rectangle
-skinparam linetype ortho
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 55
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #181818
+  FontSize 11
+}
 
 package "Cinema Ticket Booking System" {
-  component "UI" as UI
-  component "API / Backend" as API
-  component "Auth Service" as Auth
-  component "Catalog Service" as Catalog
-  component "Order Service" as Orders
-  component "Reservation Service" as Reservations
-  component "Payment Service" as Payments
-  component "Timer" as Timer
-  component "Webhook Handler" as Webhook
-  component "Ticket Service" as Tickets
-  component "Notification Service" as Notifications
-  component "Support Service" as Support
-  component "Data Access" as DataAccess
-  component "Database" as Database
+  package "UI Level" {
+    component "UI" as UI
+  }
 
-  interface "IUserAPI" as IUserAPI
-  interface "IAuth" as IAuth
-  interface "ICatalog" as ICatalog
-  interface "IOrder" as IOrder
-  interface "IReservation" as IReservation
-  interface "IPayment" as IPayment
-  interface "ITimer" as ITimer
-  interface "ITicket" as ITicket
-  interface "INotification" as INotification
-  interface "ISupport" as ISupport
-  interface "IDataAccess" as IDataAccess
-  interface "IDatabase" as IDatabase
+  package "API Level" {
+    component "API / Backend" as API
+  }
+
+  package "Interfaces" {
+    together {
+      interface "IUserAPI" as IUserAPI
+      interface "IAuth" as IAuth
+      interface "ICatalog" as ICatalog
+      interface "IOrder" as IOrder
+      interface "IReservation" as IReservation
+      interface "IPayment" as IPayment
+      interface "ITimer" as ITimer
+      interface "ITicket" as ITicket
+      interface "INotification" as INotification
+      interface "ISupport" as ISupport
+      interface "IDataAccess" as IDataAccess
+      interface "IDatabase" as IDatabase
+    }
+  }
+
+  package "Services" {
+    together {
+      component "Auth Service" as Auth
+      component "Catalog Service" as Catalog
+      component "Order Service" as Orders
+      component "Reservation Service" as Reservations
+      component "Payment Service" as Payments
+    }
+    together {
+      component "Timer" as Timer
+      component "Webhook Handler" as Webhook
+      component "Ticket Service" as Tickets
+      component "Notification Service" as Notifications
+      component "Support Service" as Support
+    }
+  }
+
+  package "Data Access Level" {
+    component "Data Access" as DataAccess
+  }
+
+  package "Database Level" {
+    component "Database" as Database
+  }
+
+  UI -[hidden]down- API
+  API -[hidden]down- IUserAPI
+  Auth -[hidden]right- Catalog
+  Catalog -[hidden]right- Orders
+  Orders -[hidden]right- Reservations
+  Reservations -[hidden]right- Payments
+  Auth -[hidden]down- Timer
+  Timer -[hidden]right- Webhook
+  Webhook -[hidden]right- Tickets
+  Tickets -[hidden]right- Notifications
+  Notifications -[hidden]right- Support
+  Payments -[hidden]down- DataAccess
+  Support -[hidden]down- DataAccess
+  DataAccess -[hidden]down- Database
 
   UI -( IUserAPI
   API - IUserAPI
@@ -52,8 +97,24 @@ package "Cinema Ticket Booking System" {
   Orders -( ITimer
   Timer - ITimer
 
+  Orders -( IReservation
+  Reservations - IReservation
+
+  Orders -( IPayment
+  Payments - IPayment
+
+  Timer -( IOrder
+
   Webhook -( IOrder
-  Orders - IOrder
+
+  Orders -( ITicket
+  Tickets - ITicket
+
+  Orders -( INotification
+  Notifications - INotification
+
+  Orders -( ISupport
+  Support - ISupport
 
   Auth -( IDataAccess
   Catalog -( IDataAccess
@@ -67,31 +128,12 @@ package "Cinema Ticket Booking System" {
 
   DataAccess -( IDatabase
   Database - IDatabase
-
-  Orders -( IReservation
-  Reservations - IReservation
-
-  Orders -( IPayment
-  Payments - IPayment
-
-  Timer -( IOrder
-  Orders - IOrder
-
-  Orders -( ITicket
-  Tickets - ITicket
-
-  Orders -( INotification
-  Notifications - INotification
-
-  Orders -( ISupport
-  Support - ISupport
-
-  Webhook -( IOrder
-  Orders - IOrder
 }
 
-component "Payment Gateway" as Gateway
-component "Email Service" as Email
+package "External Integrations" {
+  component "Payment Gateway" as Gateway
+  component "Email Service" as Email
+}
 
 interface "IPaymentGateway" as IPaymentGateway
 interface "IIncomingPaymentWebhook" as IIncomingPaymentWebhook
@@ -105,24 +147,5 @@ Gateway -( IIncomingPaymentWebhook
 
 Email - IEmail
 Notifications -( IEmail
-
-note right of Timer
-  The 10-minute payment deadline starts
-  when an order becomes Pending and
-  is not restarted by retries.
-end note
-
-note bottom of API
-  Handles requests and the virtual queue
-  for the modular monolith.
-end note
-
-note bottom of Orders
-  VIP discount: 10%
-  Tickets are created only after
-  transition to Paid.
-  A late success webhook for Cancelled
-  creates a Support case and creates no tickets.
-end note
 
 @enduml
