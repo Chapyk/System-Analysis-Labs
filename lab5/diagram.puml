@@ -1,12 +1,12 @@
 @startuml
 title Component Diagram - Cinema Ticket Booking System
-scale 1800 width
+scale 2200 width
 
 skinparam componentStyle rectangle
 skinparam packageStyle rectangle
 skinparam linetype polyline
-skinparam nodesep 32
-skinparam ranksep 50
+skinparam nodesep 55
+skinparam ranksep 60
 skinparam interfaceStyle rectangle
 skinparam interface {
   BackgroundColor #FFFFFF
@@ -62,6 +62,12 @@ package "Cinema Ticket Booking System" {
   interface "IDataAccess\n<<provided>>" as IDataAccess
   interface "IDatabase\n<<provided>>" as IDatabase
 
+  IAuth -[hidden]right- ICatalog
+  ICatalog -[hidden]right- IReservation
+  IReservation -[hidden]right- IPayment
+  ITicket -[hidden]right- INotification
+  INotification -[hidden]right- ISupport
+
   UI -[hidden]down- API
   UI -[hidden]down- IUserAPI
   IUserAPI -[hidden]down- API
@@ -90,8 +96,8 @@ package "Cinema Ticket Booking System" {
   DataAccess -[hidden]down- IDataAccess
   Database -[hidden]down- IDatabase
 
-  API ..> IUserAPI
-  UI --> IUserAPI
+  IUserAPI <-- API
+  UI ..> IUserAPI
 
   API ..> IAuth
   IAuth <-- Auth
