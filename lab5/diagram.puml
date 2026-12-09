@@ -49,23 +49,11 @@ package "Cinema Ticket Booking System" {
   API -( IReservation
   Reservations - IReservation
 
-  API -( IPayment
-  Payments - IPayment
-
   Orders -( ITimer
   Timer - ITimer
 
   Webhook -( IOrder
   Orders - IOrder
-
-  API -( ITicket
-  Tickets - ITicket
-
-  API -( INotification
-  Notifications - INotification
-
-  API -( ISupport
-  Support - ISupport
 
   Auth -( IDataAccess
   Catalog -( IDataAccess
@@ -92,14 +80,14 @@ package "Cinema Ticket Booking System" {
   Orders -( ITicket
   Tickets - ITicket
 
-  Tickets -( INotification
+  Orders -( INotification
   Notifications - INotification
+
+  Orders -( ISupport
+  Support - ISupport
 
   Webhook -( IOrder
   Orders - IOrder
-
-  Webhook -( ISupport
-  Support - ISupport
 }
 
 component "Payment Gateway" as Gateway

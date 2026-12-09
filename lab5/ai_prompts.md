@@ -47,3 +47,22 @@ Payment Gateway використовує цей інтерфейс.
 Додано Orders -> ITimer
 Збережено Timer -> IOrder
 Оновлено джерело та рендери: diagram.puml, diagram.svg, diagram.png.
+
+## Діалог 4 - виправлення відповідальності компонентів
+
+**Запит:**
+
+У компонентній діаграмі неправильно розподілено відповідальність між компонентами. Я додав уточнення 3 у spec.md. Виправ залежності відповідно до специфікації, першої та четвертої sequence diagram
+Прибери прямі залежності API від Ticket Service, Notification Service, Payment Service та Support Service. Прибери залежність Webhook Handler від Support Service. Order Service повинен використовувати інтерфейси цих сервісів. Надсилання квитків має ініціювати Order Service, а не Ticket Service
+Не змінюй попередні виправлення та онови графічні рендери діаграми
+
+**Відповідь:**
+
+Виправлено відповідальність компонентів:
+
+Прибрано прямі залежності API від Payment, Ticket, Notification і Support.
+Прибрано залежність Webhook Handler від Support.
+Додано залежності Order Service -> IPayment, ITicket, INotification, ISupport.
+Надсилання квитків тепер ініціює Order Service.
+Попередні виправлення таймера збережено.
+Оновлено: diagram.puml, diagram.svg, diagram.png.
