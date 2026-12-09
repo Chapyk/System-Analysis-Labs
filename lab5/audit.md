@@ -35,3 +35,42 @@
 - [Уточнення специфікації](https://github.com/Chapyk/System-Analysis-Labs/commit/36e74b0)
 - [Виправлення діаграми](https://github.com/Chapyk/System-Analysis-Labs/commit/3fc1dd7)
 - Слід AI: ai_prompts.md, діалог 4
+
+## Трасування компонентів до попередніх моделей
+
+| Компонент | Попередня модель | Призначення |
+|---|---|---|
+| UI | ЛР 2, ЛР 3 | Взаємодія з користувачем |
+| API / Backend | ЛР 2, NFR-02 | Обробка запитів та віртуальна черга |
+| Auth Service | ЛР 1, USER; ЛР 2, NFR-04 | Авторизація користувачів |
+| Catalog Service | ЛР 1, MOVIE, GENRE, SCREENING, HALL; ЛР 2, UC-1 | Перегляд фільмів та сеансів |
+| Order Service | ЛР 1, ORDER; ЛР 2, FR-01–FR-07; ЛР 3, ЛР 4 | Управління замовленнями |
+| Reservation Service | ЛР 1, SEAT, ORDER_SEAT; ЛР 2, FR-01, FR-06 | Бронювання та звільнення місць |
+| Payment Service | ЛР 1, PAYMENT; ЛР 2, FR-03, FR-05 | Обробка платежів |
+| Timer | ЛР 2, FR-06, NFR-06; ЛР 3, ЛР 4 | Контроль часу оплати |
+| Webhook Handler | ЛР 2, FR-07; ЛР 3, діаграма 4 | Обробка вебхуків |
+| Ticket Service | ЛР 1, TICKET; ЛР 2, FR-04 | Створення квитків |
+| Notification Service | ЛР 2, FR-04; ЛР 3, діаграма 1 | Надсилання квитків |
+| Support Service | ЛР 1, SUPPORT_CASE; ЛР 2, FR-07 | Створення звернень до підтримки |
+| Data Access | ЛР 1, spec ЛР 5 | Спільний доступ до даних |
+| Database | ЛР 1 | Збереження даних |
+| Payment Gateway | ЛР 2, ЛР 3, ЛР 4 | Зовнішня обробка платежів |
+| Email Service | ЛР 2, FR-04; ЛР 3, ЛР 4 | Зовнішнє надсилання повідомлень |
+
+## Трасування залежностей
+
+| Залежність | Джерело |
+|---|---|
+| UI → API | Взаємодія з користувачем, ЛР 2 та ЛР 3 |
+| API → Auth, Catalog, Orders, Reservations | Вимоги та use case ЛР 2 |
+| Orders → Payments | Сценарії оплати, ЛР 3 |
+| Orders → Timer | Sequence diagram 2 |
+| Timer → Orders | Sequence diagram 3 |
+| Orders → Reservations | FR-01, FR-06; sequence diagram 3 |
+| Orders → Tickets, Notifications | FR-04; sequence diagram 1 |
+| Orders → Support | FR-07; sequence diagram 4 |
+| Webhook → Orders | Sequence diagram 4 |
+| Payments → Payment Gateway | Сценарії оплати ЛР 3 |
+| Payment Gateway → Webhook | Sequence diagram 4 |
+| Notifications → Email Service | FR-04 |
+| Сервіси → Data Access → Database | ER модель та spec ЛР 5 |
