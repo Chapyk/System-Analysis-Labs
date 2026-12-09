@@ -23,3 +23,15 @@
 - [Уточнення специфікації](https://github.com/Chapyk/System-Analysis-Labs/commit/32ff6fb)
 - [Виправлення діаграми](https://github.com/Chapyk/System-Analysis-Labs/commit/03cd5ca)
 - Слід AI: ai_prompts.md, діалог 3
+
+## Розбіжність 3 - відповідальність компонентів
+
+- Проблема: API та Webhook Handler напряму використовують сервіси, роботу яких повинен контролювати Order Service
+- Порушений критерій: узгодженість з першою та четвертою sequence diagram
+- Як виправити: уточнити у специфікації відповідальність сервісу замовлень
+
+Результат: прибрано зайві залежності API та Webhook Handler. Order Service контролює оплату, створення квитків, надсилання повідомлень та створення звернень до підтримки
+
+- [Уточнення специфікації](https://github.com/Chapyk/System-Analysis-Labs/commit/36e74b0)
+- [Виправлення діаграми](https://github.com/Chapyk/System-Analysis-Labs/commit/3fc1dd7)
+- Слід AI: ai_prompts.md, діалог 4
